@@ -1,8 +1,5 @@
-# Essential code only. A consumer adds this folder (or just core/) with add_subdirectory.
-# core/ is portable C with no platform include; platform/<os> are the transports.
+# Essential portable code only. A consumer adds this folder with add_subdirectory.
+# Transports live in src-linux-sony-headphones, src-android-sony-headphones and src-windows-sony-headphones.
 cmake_minimum_required(VERSION 3.16)
 project(sonyHeadphones C)
 add_subdirectory(core)
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-  add_subdirectory(platform/linux)
-endif()

@@ -1,0 +1,38 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}\usepackage{lmodern}\usepackage[margin=2.2cm]{geometry}\usepackage{enumitem}
+\newcommand{\code}[1]{\texttt{#1}}
+\title{src\_SonyHeadphones --- ESSENCE}\author{Doc\_SonyHeadphones}\date{2026-12-26}
+\begin{document}\maketitle
+\section*{What this repository is}
+The portable, pure C11 implementation of the Sony headphone Bluetooth protocol (XM4 family and the same MDR/``V1'' command set): frame encoding and decoding with checksum and escaping, the stop-and-wait session state machine (ACK, resend, duplicate handling), typed message codecs, the payload and function tables recovered from the vendor application, and a transport-agnostic pump. The whole repository is the essential part: \code{include/sony/*.h}, \code{src/*.c}, \code{CMakeLists.txt}, \code{LICENSE} (AGPL-3.0) and this file. No \code{core/} wrapper.
+
+\section*{What is inside}
+\begin{itemize}[nosep]
+\item \code{sony\_frame}: 0x3E\ldots0x3C framing, escape, checksum, streaming decoder.
+\item \code{sony\_session}: pure state machine; no I/O and no clock (the caller passes \code{now\_ms}).
+\item \code{sony\_link}: the \code{sony\_transport} interface (\code{read}, \code{write}, \code{close}) and \code{sony\_link\_step}, the pump that ties decoder, session and transport together.
+\item \code{sony\_messages}, \code{sony\_connect}, \code{sony\_v1}, \code{sony\_payload}, \code{sony\_commandIds}, \code{sony\_enums}, \code{sony\_functionTable}, \code{sony\_payloadTable}: typed codecs and generated tables. Every parser validates lengths and returns \code{SONY\_ERR\_ARG} on malformed input; none reads out of range.
+\end{itemize}
+CMake target: \code{sonyCore} (static library, PUBLIC include directory \code{include}). Embedding: \code{add\_subdirectory(<path>/src\_SonyHeadphones)} and \code{target\_link\_libraries(app PRIVATE sonyCore)}; the folder is bundled under the name \code{src\_SonyHeadphones}. The library allocates nothing and calls no operating-system function, so it compiles on Linux, Android (NDK) and Windows unchanged.
+
+\section*{What is deliberately outside, and why}
+\begin{itemize}[nosep]
+\item \textbf{Transports} (Linux RFCOMM and SDP over kernel sockets, Android \code{BluetoothSocket} plus JNI, Windows Winsock \code{AF\_BTH}). They are per-platform glue, not protocol: each platform differs in sockets, permissions and threading, and there is no real public application of this library alone. They are copy-paste recipes in \code{doc\_SonyHeadphones/TRANSPORT\_RECIPES.tex} and working examples in \code{test\_SonyHeadphones/transports/}. The platform repositories \code{src\_linux\_}, \code{src\_android\_}, \code{src\_windows\_SonyHeadphones} are therefore no longer used (listed as delete candidates in the roadmap, not deleted).
+\item The developer CLI \code{sonycli}, its simulator and Arch packaging, the Java comparison, the analysis tools (Python, Ghidra scripts) and the PipeWire hold script: \code{test\_SonyHeadphones}.
+\item The protocol book, evidence and decision log: \code{doc\_SonyHeadphones}.
+\item The device Bluetooth address and every personal setting: never in any \code{src\_} (the history of \code{doc\_} and \code{test\_} contains one, so those two stay private).
+\end{itemize}
+
+\section*{What a platform must provide}
+One \code{sony\_transport} (\code{ctx}, \code{read(ctx,buf,cap,timeout\_ms)} returning $>0$, $0$ on timeout, $<0$ on error or closed; \code{write(ctx,buf,len)} returning $0$ or $<0$; \code{close(ctx)}), an already bonded device, the service UUID \code{96CC203E-5068-46AD-B32D-E316F5E069BA}, a monotonic clock in milliseconds, and one thread that calls \code{sony\_link\_step}.
+
+\section*{Bundled libraries}
+None.
+
+\section*{Decisions}
+\begin{itemize}[nosep]
+\item 2026-12-26: \code{core/} wrapper flattened to the repository root; CMake target name \code{sonyCore} kept because dependants test \code{if(TARGET sonyCore)}. Undo: move \code{include/} and \code{src/} back into \code{core/}.
+\item 2026-12-26: transports removed from the essence (see above). They had no public application; Matrix Player writes its own connection in its Linux and Android repositories from the recipes.
+\item The local branch \code{master} (already merged into \code{main}) was removed; only \code{main} exists.
+\end{itemize}
+\end{document}
